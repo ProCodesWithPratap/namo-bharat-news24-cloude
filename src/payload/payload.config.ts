@@ -18,6 +18,7 @@ import { Videos } from "./collections/Videos";
 import { LiveBlogs } from "./collections/LiveBlogs";
 import { WebStories } from "./collections/WebStories";
 import { Ads } from "./collections/Ads";
+import { Subscribers } from "./collections/Subscribers";
 import { SiteSettings } from "./globals/SiteSettings";
 import { HomepageSettings } from "./globals/HomepageSettings";
 import { AssistantSettings } from "./globals/AssistantSettings";
@@ -71,6 +72,7 @@ export default buildConfig({
     LiveBlogs,
     WebStories,
     Ads,
+    Subscribers,
   ],
   globals: [SiteSettings, HomepageSettings, AssistantSettings],
   editor: lexicalEditor({

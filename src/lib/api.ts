@@ -194,6 +194,35 @@ type PaginatedArticles = {
   totalPages: number;
 };
 
+async function fetchArticlesCore(options: {
+  limit?: number;
+  page?: number;
+  depth?: number;
+  sort?: string;
+  extraWhere?: Record<string, any>;
+}): Promise<PaginatedArticles> {
+  if (typeof window !== "undefined") {
+    return { docs: [], totalDocs: 0, totalPages: 0 };
+  }
+
+  try {
+    const payload = await getPayload({ config: configPromise });
+    const result = await payload.find({
+      collection: "articles",
+      where: buildPublicArticleWhere(options.extraWhere),
+      limit: options.limit || 10,
+      page: options.page || 1,
+      depth: options.depth !== undefined ? options.depth : 2,
+      sort: options.sort || "-publishDate",
+    });
+
+    return result as unknown as PaginatedArticles;
+  } catch (e) {
+    console.error("[fetchArticlesCore] error:", e);
+    return { docs: [], totalDocs: 0, totalPages: 0 };
+  }
+}
+
 export async function getArticles(options: {
   limit?: number;
   page?: number;
@@ -216,105 +245,47 @@ export async function getArticles(options: {
     sort = "-publishDate",
   } = options;
 
-  if (typeof window !== "undefined") {
-    return { docs: [], totalDocs: 0, totalPages: 0 };
-  }
+  const extraWhere: Record<string, any> = {};
+  if (category) extraWhere["category.slug"] = { equals: category };
+  if (tag) extraWhere["tags.slug"] = { equals: tag };
+  if (featured) extraWhere.featured = { equals: true };
+  if (breakingNews) extraWhere.breakingNews = { equals: true };
+  if (language) extraWhere.language = { equals: language };
 
-  try {
-    const payload = await getPayload({ config: configPromise });
-    const extraWhere: Record<string, any> = {};
-
-    if (category) extraWhere["category.slug"] = { equals: category };
-    if (tag) extraWhere["tags.slug"] = { equals: tag };
-    if (featured) extraWhere.featured = { equals: true };
-    if (breakingNews) extraWhere.breakingNews = { equals: true };
-    if (language) extraWhere.language = { equals: language };
-
-    const result = await payload.find({
-      collection: "articles",
-      where: buildPublicArticleWhere(extraWhere),
-      limit,
-      page,
-      depth: 2,
-      sort,
-    });
-
-    return result as unknown as PaginatedArticles;
-  } catch (e) {
-    console.error("[getArticles] error:", e);
-    return { docs: [], totalDocs: 0, totalPages: 0 };
-  }
+  return fetchArticlesCore({ limit, page, sort, extraWhere, depth: 2 });
 }
 
 export async function getArticleBySlug(slug: string) {
-  if (typeof window !== "undefined") return null;
-
-  try {
-    const payload = await getPayload({ config: configPromise });
-    const result = await payload.find({
-      collection: "articles",
-      where: buildPublicArticleWhere({
-        slug: { equals: slug },
-      }),
-      limit: 1,
-      depth: 3,
-    });
-
-    return result.docs[0] || null;
-  } catch (e) {
-    console.error("[getArticleBySlug] error:", e);
-    return null;
-  }
+  const result = await fetchArticlesCore({
+    limit: 1,
+    page: 1,
+    depth: 3,
+    extraWhere: { slug: { equals: slug } },
+  });
+  return result.docs[0] || null;
 }
 
 export async function getBreakingNews(limit = 5) {
-  return getArticles({ breakingNews: true, limit, sort: "-publishDate" });
+  return fetchArticlesCore({
+    limit,
+    sort: "-publishDate",
+    extraWhere: { breakingNews: { equals: true } },
+  });
 }
 
 export async function getFeaturedArticles(limit = 6): Promise<PaginatedArticles> {
-  if (typeof window !== "undefined") {
-    return { docs: [], totalDocs: 0, totalPages: 0 };
-  }
-
-  try {
-    const payload = await getPayload({ config: configPromise });
-    const result = await payload.find({
-      collection: "articles",
-      where: buildPublicArticleWhere({ featured: { equals: true } }),
-      limit,
-      page: 1,
-      depth: 2,
-      sort: "-publishDate",
-    });
-
-    return result as unknown as PaginatedArticles;
-  } catch (e) {
-    console.error("[getFeaturedArticles] error:", e);
-    return { docs: [], totalDocs: 0, totalPages: 0 };
-  }
+  return fetchArticlesCore({
+    limit,
+    sort: "-publishDate",
+    extraWhere: { featured: { equals: true } },
+  });
 }
 
 export async function getLatestArticles(limit = 20): Promise<PaginatedArticles> {
-  if (typeof window !== "undefined") {
-    return { docs: [], totalDocs: 0, totalPages: 0 };
-  }
-
-  try {
-    const payload = await getPayload({ config: configPromise });
-    const result = await payload.find({
-      collection: "articles",
-      where: buildPublicArticleWhere(),
-      limit,
-      page: 1,
-      depth: 2,
-      sort: "-publishDate",
-    });
-
-    return result as unknown as PaginatedArticles;
-  } catch (e) {
-    console.error("[getLatestArticles] error:", e);
-    return { docs: [], totalDocs: 0, totalPages: 0 };
-  }
+  return fetchArticlesCore({
+    limit,
+    sort: "-publishDate",
+  });
 }
 
 export async function getCategoryArticles(
@@ -322,52 +293,23 @@ export async function getCategoryArticles(
   limit = 12,
   page = 1
 ): Promise<PaginatedArticles> {
-  if (typeof window !== "undefined") {
-    return { docs: [], totalDocs: 0, totalPages: 0 };
-  }
-
-  try {
-    const payload = await getPayload({ config: configPromise });
-    const result = await payload.find({
-      collection: "articles",
-      where: buildPublicArticleWhere({ "category.slug": { equals: categorySlug } }),
-      limit,
-      page,
-      depth: 2,
-      sort: "-publishDate",
-    });
-
-    return result as unknown as PaginatedArticles;
-  } catch (e) {
-    console.error("[getCategoryArticles] error:", e);
-    return { docs: [], totalDocs: 0, totalPages: 0 };
-  }
+  return fetchArticlesCore({
+    limit,
+    page,
+    sort: "-publishDate",
+    extraWhere: { "category.slug": { equals: categorySlug } },
+  });
 }
 
 export async function getRelatedArticles(articleId: string, categorySlug: string, limit = 4): Promise<PaginatedArticles> {
-  if (typeof window !== "undefined") {
-    return { docs: [], totalDocs: 0, totalPages: 0 };
-  }
-
-  try {
-    const payload = await getPayload({ config: configPromise });
-    const result = await payload.find({
-      collection: "articles",
-      where: buildPublicArticleWhere({
-        "category.slug": { equals: categorySlug },
-        id: { not_equals: articleId },
-      }),
-      limit,
-      page: 1,
-      depth: 2,
-      sort: "-publishDate",
-    });
-
-    return result as unknown as PaginatedArticles;
-  } catch (e) {
-    console.error("[getRelatedArticles] error:", e);
-    return { docs: [], totalDocs: 0, totalPages: 0 };
-  }
+  return fetchArticlesCore({
+    limit,
+    sort: "-publishDate",
+    extraWhere: {
+      "category.slug": { equals: categorySlug },
+      id: { not_equals: articleId },
+    },
+  });
 }
 
 // ── Categories ────────────────────────────────────────────────────────────

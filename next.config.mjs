@@ -36,6 +36,7 @@ const nextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' https:; connect-src 'self' https: wss:; frame-src 'self' https://www.youtube.com;" },
         ],
       },
       {
@@ -62,4 +63,22 @@ const nextConfig = {
   },
 };
 
-export default withPayload(nextConfig);
+import { withSentryConfig } from "@sentry/nextjs";
+
+const exportedConfig = withSentryConfig(
+  withPayload(nextConfig),
+  {
+    silent: true,
+    org: "my-org",
+    project: "my-project",
+  },
+  {
+    widenClientFileUpload: true,
+    transpileClientSDK: true,
+    hideSourceMaps: true,
+    disableLogger: true,
+    automaticVercelMonitors: true,
+  }
+);
+
+export default exportedConfig;
