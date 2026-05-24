@@ -1,9 +1,28 @@
+import { NextRequest } from "next/server";
 import { searchArticles } from "@/lib/api";
+import { z } from "zod";
+import { checkRateLimit } from "@/lib/rate-limit";
 
-export async function GET(request: Request) {
+const searchSchema = z.object({
+  q: z.string().min(2).max(100),
+});
+
+export async function GET(request: NextRequest) {
   try {
+    const { isRateLimited } = checkRateLimit(request, 20, "search");
+    if (isRateLimited) {
+      return Response.json({ error: "Too many requests" }, { status: 429 });
+    }
+
     const { searchParams } = new URL(request.url);
-    const q = (searchParams.get("q") || "").trim();
+    const qParam = searchParams.get("q") || "";
+
+    const parsed = searchSchema.safeParse({ q: qParam });
+    if (!parsed.success) {
+       return Response.json({ docs: [] });
+    }
+
+    const q = parsed.data.q;
 
     if (q.length < 2) return Response.json({ docs: [] });
 

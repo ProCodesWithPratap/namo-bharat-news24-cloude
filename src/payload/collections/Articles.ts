@@ -53,6 +53,24 @@ export const Articles: CollectionConfig = {
         return data;
       },
     ],
+    afterChange: [
+      ({ doc, req }) => {
+        if (doc.status === 'published' || doc.status === 'unpublished') {
+          import('next/cache').then(({ revalidateTag }) => {
+            revalidateTag('articles');
+            revalidateTag(`article-${doc.slug}`);
+          });
+        }
+      }
+    ],
+    afterDelete: [
+      ({ doc }) => {
+        import('next/cache').then(({ revalidateTag }) => {
+          revalidateTag('articles');
+          revalidateTag(`article-${doc.slug}`);
+        });
+      }
+    ]
   },
   fields: [
     // ── Identity ────────────────────────────────────────────────
